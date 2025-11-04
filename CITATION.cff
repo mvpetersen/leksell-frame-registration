@@ -1,0 +1,33 @@
+# This CITATION.cff file was generated with cffinit.
+# Visit https://bit.ly/cffinit to generate yours today!
+
+cff-version: 1.2.0
+title: Leksell Frame Registration - Fiducial Detection for Stereotactic Frames
+message: >-
+  If you use this software, please cite it using the
+  metadata from this file.
+type: software
+authors:
+  - given-names: Mikkel V.
+    family-names: Petersen
+    email: mikkel.v.petersen@gmail.com
+    orcid: 'https://orcid.org/0000-0001-7760-6797'
+repository-code: 'https://github.com/mvpetersen/leksell-frame-registration'
+url: 'https://github.com/mvpetersen/leksell-frame-registration'
+abstract: >-
+  Leksell Frame Registration is a Python package for detecting and registering
+  fiducial markers in CT scans of Leksell stereotactic frames used in neurosurgery.
+  It provides manual detection of fiducial rods with adaptive tracking algorithms
+  and frame registration capabilities.
+keywords:
+  - stereotactic frame
+  - leksell frame
+  - fiducial detection
+  - frame registration
+  - medical imaging
+  - neurosurgery
+  - neuroimaging
+  - CT imaging
+license: MIT
+version: 1.0.0
+date-released: '2025-11-04'
