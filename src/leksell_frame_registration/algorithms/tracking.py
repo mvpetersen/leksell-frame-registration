@@ -108,6 +108,7 @@ class RodTracking:
             max_consecutive_failures = 3  # Allow a few failed slices before stopping
 
             while 0 <= slice_idx < data_shape[slice_axis]:
+                relaxed = consecutive_failures > 0
                 # Check if we should determine orientation
                 if not orientation_determined and len(direction_centers) >= 10:
                     # Calculate trajectory direction from world coordinates
@@ -146,7 +147,7 @@ class RodTracking:
                     slice_idx,
                     slice_axis,
                     search_radius_mm,
-                    relaxed=consecutive_failures > 0,
+                    relaxed=relaxed,
                 )
 
                 if center_2d is None:
@@ -175,7 +176,11 @@ class RodTracking:
 
                 mean_intensity = 0.0
                 if region_2d is not None:
-                    mask = region_2d > self.intensity_threshold
+                    mask = (
+                        region_2d > (self.intensity_threshold * 0.5)
+                        if relaxed
+                        else region_2d > self.intensity_threshold
+                    )
                     if np.any(mask):
                         mean_intensity = float(np.mean(region_2d[mask]))
 
