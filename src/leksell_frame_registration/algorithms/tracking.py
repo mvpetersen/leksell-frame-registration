@@ -193,6 +193,14 @@ class RodTracking:
                             f"Intensity drop-off detected at slice {slice_idx} ({avg_recent:.0f} < {baseline_intensity*0.3:.0f}), stopping {direction_name} tracking",
                         )
                         break
+                    # Check for significant jumps in intensity, indicating that the tracking
+                    # has spread outside of the rod
+                    if mean_intensity > avg_recent * 1.5:
+                        log(
+                            "Tracking.adaptive",
+                            f"Intensity jump detected at slice {slice_idx} ({mean_intensity:.0f} > {avg_recent*1.5:.0f}), stopping {direction_name} tracking",
+                        )
+                        break
 
                 # Store results
                 center_voxels.append(center_2d)
