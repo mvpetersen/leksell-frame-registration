@@ -100,13 +100,15 @@ class RodTracking:
             slices_tracked = 0
             direction_centers = []
 
-            # Track intensity for detecting rod endpoint
+            # Track intensity and region sizes for detecting rod endpoint
             recent_intensities = []
+            recent_region_sizes = []
             baseline_intensity = self.data[tuple(start_voxel)]
             consecutive_failures = 0
             max_consecutive_failures = 3  # Allow a few failed slices before stopping
 
             while 0 <= slice_idx < data_shape[slice_axis]:
+                relaxed = consecutive_failures > 0
                 # Check if we should determine orientation
                 if not orientation_determined and len(direction_centers) >= 10:
                     # Calculate trajectory direction from world coordinates
@@ -145,7 +147,7 @@ class RodTracking:
                     slice_idx,
                     slice_axis,
                     search_radius_mm,
-                    relaxed=consecutive_failures > 0,
+                    relaxed=relaxed,
                 )
 
                 if center_2d is None:
@@ -174,23 +176,49 @@ class RodTracking:
 
                 mean_intensity = 0.0
                 if region_2d is not None:
-                    mask = region_2d > self.intensity_threshold
+                    mask = (
+                        region_2d > (self.intensity_threshold * 0.5)
+                        if relaxed
+                        else region_2d > self.intensity_threshold
+                    )
                     if np.any(mask):
                         mean_intensity = float(np.mean(region_2d[mask]))
 
-                # Track recent intensities for endpoint detection
+                # Track recent intensities and region sizes for endpoint detection
                 recent_intensities.append(mean_intensity)
                 if len(recent_intensities) > 10:
                     recent_intensities.pop(0)  # Keep only last 10
+                recent_region_sizes.append(np.sum(mask))
+
+                if len(recent_region_sizes) > 10:
+                    recent_region_sizes.pop(0)  # Keep only last 10
 
                 # Check for significant intensity drop-off (indicating rod endpoint)
                 if len(recent_intensities) >= 5:
                     avg_recent = np.mean(recent_intensities[-5:])
+                    avg_recent_size = np.mean(recent_region_sizes[-5:])
                     # Stop if intensity drops below 30% of baseline
                     if avg_recent < baseline_intensity * 0.3:
                         log(
                             "Tracking.adaptive",
                             f"Intensity drop-off detected at slice {slice_idx} ({avg_recent:.0f} < {baseline_intensity*0.3:.0f}), stopping {direction_name} tracking",
+                        )
+                        break
+                    # Check for significant jumps in intensity, indicating that
+                    # the tracking has spread outside of the rod
+                    if mean_intensity > avg_recent * 1.5:
+                        log(
+                            "Tracking.adaptive",
+                            f"Intensity jump detected at slice {slice_idx} ({mean_intensity:.0f} > {avg_recent*1.5:.0f}), stopping {direction_name} tracking",
+                        )
+                        break
+
+                    # Check for significant jumps in region size, indicating
+                    # that the tracking has spread outside of the rod
+                    if np.sum(mask) > avg_recent_size * 1.5:
+                        log(
+                            "Tracking.adaptive",
+                            f"Vooxel count jump detected at slice {slice_idx} ({np.sum(mask):.0f} > {avg_recent_size*1.5:.0f}), stopping {direction_name} tracking",
                         )
                         break
 
