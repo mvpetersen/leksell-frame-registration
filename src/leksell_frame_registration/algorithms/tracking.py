@@ -100,8 +100,9 @@ class RodTracking:
             slices_tracked = 0
             direction_centers = []
 
-            # Track intensity for detecting rod endpoint
+            # Track intensity and region sizes for detecting rod endpoint
             recent_intensities = []
+            recent_region_sizes = []
             baseline_intensity = self.data[tuple(start_voxel)]
             consecutive_failures = 0
             max_consecutive_failures = 3  # Allow a few failed slices before stopping
@@ -178,14 +179,19 @@ class RodTracking:
                     if np.any(mask):
                         mean_intensity = float(np.mean(region_2d[mask]))
 
-                # Track recent intensities for endpoint detection
+                # Track recent intensities and region sizes for endpoint detection
                 recent_intensities.append(mean_intensity)
                 if len(recent_intensities) > 10:
                     recent_intensities.pop(0)  # Keep only last 10
+                recent_region_sizes.append(np.sum(mask))
+
+                if len(recent_region_sizes) > 10:
+                    recent_region_sizes.pop(0)  # Keep only last 10
 
                 # Check for significant intensity drop-off (indicating rod endpoint)
                 if len(recent_intensities) >= 5:
                     avg_recent = np.mean(recent_intensities[-5:])
+                    avg_recent_size = np.mean(recent_region_sizes[-5:])
                     # Stop if intensity drops below 30% of baseline
                     if avg_recent < baseline_intensity * 0.3:
                         log(
@@ -193,12 +199,21 @@ class RodTracking:
                             f"Intensity drop-off detected at slice {slice_idx} ({avg_recent:.0f} < {baseline_intensity*0.3:.0f}), stopping {direction_name} tracking",
                         )
                         break
-                    # Check for significant jumps in intensity, indicating that the tracking
-                    # has spread outside of the rod
+                    # Check for significant jumps in intensity, indicating that
+                    # the tracking has spread outside of the rod
                     if mean_intensity > avg_recent * 1.5:
                         log(
                             "Tracking.adaptive",
                             f"Intensity jump detected at slice {slice_idx} ({mean_intensity:.0f} > {avg_recent*1.5:.0f}), stopping {direction_name} tracking",
+                        )
+                        break
+
+                    # Check for significant jumps in region size, indicating
+                    # that the tracking has spread outside of the rod
+                    if np.sum(mask) > avg_recent_size * 1.5:
+                        log(
+                            "Tracking.adaptive",
+                            f"Vooxel count jump detected at slice {slice_idx} ({np.sum(mask):.0f} > {avg_recent_size*1.5:.0f}), stopping {direction_name} tracking",
                         )
                         break
 
